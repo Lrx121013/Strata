@@ -12,7 +12,11 @@ object SecretRedactor {
         RegexOption.IGNORE_CASE
     )
     private val jsonSecretRegex = Regex(
-        """("(?:apikey|apiKey|password|passWord|token|secret|cookie|set-cookie)"\s*:\s*")([^"]*)(")""",
+        """("(?:apikey|apiKey|password|passWord|token|secret|accessKeySecret|secretKey|cookie|set-cookie)"\s*:\s*")([^"]*)(")""",
+        RegexOption.IGNORE_CASE
+    )
+    private val cloudAuthRegex = Regex(
+        """((?:Credential|Signature)=)([^,\s]+)""",
         RegexOption.IGNORE_CASE
     )
 
@@ -25,13 +29,17 @@ object SecretRedactor {
             .replace(querySecretRegex, "$1***")
             .replace(bearerRegex, "$1***")
             .replace(jsonSecretRegex, "$1***$3")
+            .replace(cloudAuthRegex, "$1***")
     }
 
     fun redactHeaderValue(name: String, value: String): String {
         return if (name.equals("Authorization", ignoreCase = true) ||
             name.equals("Cookie", ignoreCase = true) ||
             name.equals("Set-Cookie", ignoreCase = true) ||
-            name.contains("apikey", ignoreCase = true)
+            name.contains("apikey", ignoreCase = true) ||
+            name.startsWith("x-acs-", ignoreCase = true) ||
+            name.startsWith("X-TC-", ignoreCase = true) ||
+            name.startsWith("X-Amz-", ignoreCase = true)
         ) {
             "***"
         } else {

@@ -9,6 +9,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import com.example.data.cloud.CloudOrchestrator
 import com.example.data.local.AppPreferencesStore
 import com.example.data.local.SecurePanelStore
 import com.example.data.local.StrataDatabase
@@ -68,6 +69,13 @@ class AppContainer(context: Context) {
 
     val scheduleRepository = ScheduleRepository(
         executor = apiExecutor
+    )
+
+    val cloudOrchestrator = CloudOrchestrator(
+        cloudBindingDao = database.cloudBindingDao(),
+        secureStore = secureStore,
+        panelRepository = panelRepository,
+        coordinator = coordinator
     )
 }
 

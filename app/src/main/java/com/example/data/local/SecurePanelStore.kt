@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.example.data.cloud.CloudSecrets
 import com.example.data.model.PanelSecrets
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +24,9 @@ class SecurePanelStore(private val context: Context) {
         private const val KEY_PREFIX_USER = "user_"
         private const val KEY_PREFIX_PASS = "pass_"
         private const val KEY_PREFIX_COOKIE = "cookie_"
+        private const val KEY_PREFIX_CLOUD_AK = "cloud_ak_"
+        private const val KEY_PREFIX_CLOUD_SK = "cloud_sk_"
+        private const val KEY_PREFIX_CLOUD_CF = "cloud_cf_"
     }
 
     private val _corruptedPanels = MutableStateFlow<Set<String>>(emptySet())
@@ -115,6 +119,45 @@ class SecurePanelStore(private val context: Context) {
         }
     }
 
+    fun saveCloudSecrets(panelId: String, secrets: CloudSecrets) {
+        val prefs = getOrCreatePrefs() ?: return
+        try {
+            prefs.edit()
+                .putString("$KEY_PREFIX_CLOUD_AK$panelId", secrets.accessKeyId)
+                .putString("$KEY_PREFIX_CLOUD_SK$panelId", secrets.accessKeySecret)
+                .putString("$KEY_PREFIX_CLOUD_CF$panelId", secrets.cloudflareToken)
+                .apply()
+            _corruptedPanels.value = _corruptedPanels.value - panelId
+        } catch (_: Exception) {
+            markCorruptedAndClear(panelId)
+        }
+    }
+
+    fun getCloudSecrets(panelId: String): CloudSecrets {
+        val prefs = getOrCreatePrefs() ?: return CloudSecrets()
+        return try {
+            CloudSecrets(
+                accessKeyId = prefs.getString("$KEY_PREFIX_CLOUD_AK$panelId", "").orEmpty(),
+                accessKeySecret = prefs.getString("$KEY_PREFIX_CLOUD_SK$panelId", "").orEmpty(),
+                cloudflareToken = prefs.getString("$KEY_PREFIX_CLOUD_CF$panelId", "").orEmpty()
+            )
+        } catch (_: Exception) {
+            markCorruptedAndClear(panelId)
+            CloudSecrets()
+        }
+    }
+
+    fun removeCloudSecrets(panelId: String) {
+        val prefs = getOrCreatePrefs() ?: return
+        runCatching {
+            prefs.edit()
+                .remove("$KEY_PREFIX_CLOUD_AK$panelId")
+                .remove("$KEY_PREFIX_CLOUD_SK$panelId")
+                .remove("$KEY_PREFIX_CLOUD_CF$panelId")
+                .apply()
+        }
+    }
+
     fun removeSecrets(panelId: String) {
         val prefs = getOrCreatePrefs() ?: return
         runCatching {
@@ -123,6 +166,9 @@ class SecurePanelStore(private val context: Context) {
                 .remove("$KEY_PREFIX_USER$panelId")
                 .remove("$KEY_PREFIX_PASS$panelId")
                 .remove("$KEY_PREFIX_COOKIE$panelId")
+                .remove("$KEY_PREFIX_CLOUD_AK$panelId")
+                .remove("$KEY_PREFIX_CLOUD_SK$panelId")
+                .remove("$KEY_PREFIX_CLOUD_CF$panelId")
                 .apply()
         }
         _corruptedPanels.value = _corruptedPanels.value - panelId

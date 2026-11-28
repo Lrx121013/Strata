@@ -196,8 +196,14 @@ class InstanceRepository(
                         endTime = cfg.optString("endTime"),
                         ports = ports,
                         envVars = envMap,
-                        cpuPercent = info.optDouble("cpuUsage", -1.0).takeIf { it >= 0 }?.toFloat(),
-                        memoryBytes = info.optLong("memoryUsage", -1L).takeIf { it >= 0 },
+                        cpuPercent = info.optDouble("cpuUsage", -1.0).takeIf { it >= 0 }?.toFloat()
+                            ?: processInfo.optDouble("cpu", -1.0).takeIf { it >= 0 }?.toFloat(),
+                        memoryBytes = info.optLong("memoryUsage", -1L).takeIf { it >= 0 }
+                            ?: processInfo.optLong("memory", -1L).takeIf { it >= 0 },
+                        memoryLimitBytes = info.optLong("memoryLimit", -1L).takeIf { it > 0 }
+                            ?: info.optLong("maxMemory", -1L).takeIf { it > 0 },
+                        rxBytesPerSec = info.optLong("rxBytes", -1L).takeIf { it >= 0 },
+                        txBytesPerSec = info.optLong("txBytes", -1L).takeIf { it >= 0 },
                         dockerImage = docker.optString("image"),
                         configFiles = cfgFiles
                     )

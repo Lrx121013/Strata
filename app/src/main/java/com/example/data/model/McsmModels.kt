@@ -83,8 +83,19 @@ data class InstanceDetail(
     val envVars: Map<String, String> = emptyMap(),
     val cpuPercent: Float? = null,
     val memoryBytes: Long? = null,
+    val memoryLimitBytes: Long? = null,
+    val rxBytesPerSec: Long? = null,
+    val txBytesPerSec: Long? = null,
     val dockerImage: String = "",
     val configFiles: List<ProcessConfigMeta> = emptyList()
+)
+
+data class TerminalTelemetry(
+    val cpuPercent: Float? = null,
+    val memoryBytes: Long? = null,
+    val memoryLimitBytes: Long? = null,
+    val rxBytesPerSec: Long? = null,
+    val txBytesPerSec: Long? = null
 )
 
 data class ProcessConfigMeta(

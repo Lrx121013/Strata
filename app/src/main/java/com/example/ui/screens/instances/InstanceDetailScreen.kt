@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Dangerous
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -52,12 +54,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.AppContainer
 import com.example.data.adapter.McsmCapability
+import com.example.data.cloud.PipelineDirection
 import com.example.data.local.AppPreferencesState
 import com.example.data.model.DaemonVersion
 import com.example.data.model.DiagnosticError
@@ -65,13 +71,16 @@ import com.example.data.model.InstanceDetail
 import com.example.data.model.InstanceStatus
 import com.example.data.model.PanelProfile
 import com.example.data.model.ProcessConfigMeta
+import com.example.data.model.TerminalTelemetry
 import com.example.data.repository.McsmResult
 import com.example.ui.components.DangerConfirmDialog
 import com.example.ui.components.DiagnosticErrorCard
 import com.example.ui.components.InstanceStatusBadge
 import com.example.ui.components.ShimmerSkeletonBox
+import com.example.ui.components.mapCloudStateToUiStatus
 import com.example.ui.navigation.LocalIsZh
 import com.example.ui.navigation.tr
+import com.example.ui.screens.cloud.CloudPipelineSheet
 import com.example.ui.screens.files.FilesScreen
 import com.example.ui.screens.schedules.SchedulesScreen
 import com.example.ui.screens.terminal.TerminalTab
@@ -270,8 +279,17 @@ fun InstanceDetailScreen(
                         instanceName = title,
                         daemonVersion = DaemonVersion.UNKNOWN,
                         prefs = prefs,
+                        instanceStatus = status,
+                        initialTelemetry = TerminalTelemetry(
+                            cpuPercent = detail?.cpuPercent,
+                            memoryBytes = detail?.memoryBytes,
+                            memoryLimitBytes = detail?.memoryLimitBytes,
+                            rxBytesPerSec = detail?.rxBytesPerSec,
+                            txBytesPerSec = detail?.txBytesPerSec
+                        ),
                         isFullscreen = terminalFullscreen,
-                        onToggleFullscreen = { terminalFullscreen = it }
+                        onToggleFullscreen = { terminalFullscreen = it },
+                        onPowerUpdated = { loadDetail() }
                     )
                     1 -> FilesScreen(
                         container = container,
@@ -367,11 +385,75 @@ private fun InstanceConfigTab(
     var processConfigText by remember { mutableStateOf("") }
     var loadingProcessConfig by remember { mutableStateOf(false) }
 
+    val cloudBinding by container.cloudOrchestrator.observeBinding(panel.id)
+        .collectAsStateWithLifecycle(initialValue = null)
+    var cloudPipelineDirection by remember { mutableStateOf<PipelineDirection?>(null) }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        val activeCloudBinding = cloudBinding?.takeIf {
+            it.boundMcsInstanceUuid.isBlank() || it.boundMcsInstanceUuid == instanceUuid
+        }
+        if (activeCloudBinding != null) {
+            item(key = "config_cloud_pipeline_card") {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(Icons.Outlined.Cloud, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Text(
+                                    tr(isZh, "云主机生命周期编排", "Cloud Server Orchestration"),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            InstanceStatusBadge(uiStatus = mapCloudStateToUiStatus(activeCloudBinding.cloudState))
+                        }
+                        Text(
+                            text = "${if (isZh) activeCloudBinding.provider.displayNameZh else activeCloudBinding.provider.displayNameEn} · ${activeCloudBinding.instanceId} · IP ${activeCloudBinding.lastPublicIp.ifBlank { "-" }}",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = JetBrainsMonoFamily,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = { cloudPipelineDirection = PipelineDirection.START },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF52C41A)),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(tr(isZh, "开机编排", "Start Cloud"), color = Color.White)
+                            }
+                            Button(
+                                onClick = { cloudPipelineDirection = PipelineDirection.STOP },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF5222D)),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(tr(isZh, "停机编排", "Stop Cloud"), color = Color.White)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -569,6 +651,21 @@ private fun InstanceConfigTab(
             dismissButton = {
                 TextButton(onClick = { editingProcessConfig = null }) { Text(tr(isZh, "取消", "Cancel")) }
             }
+        )
+    }
+
+    val dir = cloudPipelineDirection
+    val activeCloudBinding = cloudBinding?.takeIf {
+        it.boundMcsInstanceUuid.isBlank() || it.boundMcsInstanceUuid == instanceUuid
+    }
+    if (dir != null && activeCloudBinding != null) {
+        CloudPipelineSheet(
+            container = container,
+            panel = panel,
+            binding = activeCloudBinding,
+            initialDirection = dir,
+            onDismiss = { cloudPipelineDirection = null },
+            onCompletedRefresh = { onSaved(tr(isZh, "云编排状态已同步", "Cloud pipeline synced")) }
         )
     }
 }

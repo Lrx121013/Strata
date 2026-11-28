@@ -71,6 +71,11 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.AppContainer
 import com.example.StrataApp
+import com.example.data.cloud.CloudBindingConfig
+import com.example.data.cloud.CloudInstanceState
+import com.example.data.cloud.CloudProvider
+import com.example.data.cloud.CloudProviderFactory
+import com.example.data.cloud.CloudSecrets
 import com.example.data.local.AppPreferencesState
 import com.example.data.local.LocalReminderEntity
 import com.example.data.model.AppLanguage
@@ -80,6 +85,8 @@ import com.example.data.model.ThemeMode
 import com.example.data.repository.McsmResult
 import com.example.service.MonitorForegroundService
 import com.example.ui.components.DangerConfirmDialog
+import com.example.ui.components.InstanceStatusBadge
+import com.example.ui.components.mapCloudStateToUiStatus
 import com.example.ui.navigation.LocalIsZh
 import com.example.ui.navigation.tr
 import com.example.ui.theme.JetBrainsMonoFamily
@@ -129,6 +136,45 @@ fun SettingsScreen(
 
     // Mod Privacy & Key Dialog
     var curseForgeKeyInput by remember(prefs.curseForgeUserKey) { mutableStateOf(prefs.curseForgeUserKey) }
+
+    // Cloud Server & Cloudflare Binding state (V2)
+    val activeCloudBinding by (activePanel?.let { container.cloudOrchestrator.observeBinding(it.id) }
+        ?: kotlinx.coroutines.flow.flowOf(null))
+        .collectAsStateWithLifecycle(initialValue = null)
+    val initialCloudSecrets = remember(activePanel?.id) {
+        activePanel?.let { container.cloudOrchestrator.getSecrets(it.id) } ?: CloudSecrets()
+    }
+    var cloudProvider by remember(activePanel?.id, activeCloudBinding) {
+        mutableStateOf(activeCloudBinding?.provider ?: CloudProvider.ALIYUN)
+    }
+    var cloudRegion by remember(activePanel?.id, activeCloudBinding) {
+        mutableStateOf(activeCloudBinding?.region.orEmpty())
+    }
+    var cloudInstanceId by remember(activePanel?.id, activeCloudBinding) {
+        mutableStateOf(activeCloudBinding?.instanceId.orEmpty())
+    }
+    var cloudHasEip by remember(activePanel?.id, activeCloudBinding) {
+        mutableStateOf(activeCloudBinding?.hasEip ?: false)
+    }
+    var cloudAk by remember(activePanel?.id, initialCloudSecrets) {
+        mutableStateOf(initialCloudSecrets.accessKeyId)
+    }
+    var cloudSk by remember(activePanel?.id, initialCloudSecrets) {
+        mutableStateOf(initialCloudSecrets.accessKeySecret)
+    }
+    var cfZoneId by remember(activePanel?.id, activeCloudBinding) {
+        mutableStateOf(activeCloudBinding?.cloudflareZoneId.orEmpty())
+    }
+    var cfRecordName by remember(activePanel?.id, activeCloudBinding) {
+        mutableStateOf(activeCloudBinding?.cloudflareRecordName.orEmpty())
+    }
+    var cfToken by remember(activePanel?.id, initialCloudSecrets) {
+        mutableStateOf(initialCloudSecrets.cloudflareToken)
+    }
+    var boundMcsUuid by remember(activePanel?.id, activeCloudBinding) {
+        mutableStateOf(activeCloudBinding?.boundMcsInstanceUuid.orEmpty())
+    }
+    var isTestingCloud by remember { mutableStateOf(false) }
 
     val canUseBiometrics = remember {
         val status = BiometricManager.from(context).canAuthenticate(
@@ -354,6 +400,186 @@ fun SettingsScreen(
                             Icon(Icons.Outlined.Restore, null)
                             Spacer(Modifier.width(6.dp))
                             Text(tr(isZh, "导入备份", "Import"))
+                        }
+                    }
+                }
+            }
+
+            // 1.5 Cloud Server & Cloudflare Binding (V2 Section 9)
+            if (activePanel != null) {
+                item {
+                    SettingsSectionCard(
+                        title = tr(
+                            isZh,
+                            "云服务器与 Cloudflare 编排 (${activePanel.name})",
+                            "Cloud Server & Cloudflare (${activePanel.name})"
+                        )
+                    ) {
+                        activeCloudBinding?.let { existing ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${if (isZh) existing.provider.displayNameZh else existing.provider.displayNameEn} · ${existing.lastPublicIp.ifBlank { "-" }}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontFamily = JetBrainsMonoFamily
+                                )
+                                InstanceStatusBadge(mapCloudStateToUiStatus(existing.cloudState))
+                            }
+                        }
+
+                        Text(tr(isZh, "云厂商（直连签名，无中继）", "Cloud Provider (Direct Local Signer)"), style = MaterialTheme.typography.labelMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CloudProvider.entries.forEach { p ->
+                                FilterChip(
+                                    selected = cloudProvider == p,
+                                    onClick = { cloudProvider = p },
+                                    label = { Text(if (isZh) p.displayNameZh else p.displayNameEn) }
+                                )
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = cloudRegion,
+                            onValueChange = { cloudRegion = it },
+                            label = { Text(tr(isZh, "Region (如 cn-hangzhou / ap-guangzhou / us-east-1)", "Region (e.g. cn-hangzhou / us-east-1)")) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = cloudInstanceId,
+                            onValueChange = { cloudInstanceId = it },
+                            label = { Text(tr(isZh, "云主机 Instance ID", "Cloud Instance ID")) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        SettingSwitchRow(
+                            title = tr(isZh, "已绑定弹性公网 IP (EIP)", "Elastic IP (EIP) Attached"),
+                            subtitle = tr(isZh, "节省停机时保留 IP，不删除 DNS 记录", "Public IP persists during save-cost stop"),
+                            checked = cloudHasEip,
+                            onCheckedChange = { cloudHasEip = it }
+                        )
+                        OutlinedTextField(
+                            value = cloudAk,
+                            onValueChange = { cloudAk = it },
+                            label = { Text("AccessKey ID / SecretId") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = cloudSk,
+                            onValueChange = { cloudSk = it },
+                            label = { Text("AccessKey Secret / SecretKey") },
+                            visualTransformation = PasswordVisualTransformation(),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = boundMcsUuid,
+                            onValueChange = { boundMcsUuid = it },
+                            label = { Text(tr(isZh, "关联 MCSM 实例 UUID（可选，显示云标识）", "Bound MCSM Instance UUID (Optional)")) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        HorizontalDivider()
+                        Text(tr(isZh, "Cloudflare DNS（可选）", "Cloudflare DNS (Optional)"), style = MaterialTheme.typography.labelMedium)
+                        OutlinedTextField(
+                            value = cfZoneId,
+                            onValueChange = { cfZoneId = it },
+                            label = { Text("Cloudflare Zone ID") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = cfRecordName,
+                            onValueChange = { cfRecordName = it },
+                            label = { Text(tr(isZh, "A 记录域名 (如 mc.example.com)", "A Record Domain (e.g. mc.example.com)")) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = cfToken,
+                            onValueChange = { cfToken = it },
+                            label = { Text("Cloudflare API Token") },
+                            visualTransformation = PasswordVisualTransformation(),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                enabled = cloudRegion.isNotBlank() && cloudInstanceId.isNotBlank() && !isTestingCloud,
+                                onClick = {
+                                    scope.launch {
+                                        isTestingCloud = true
+                                        val secrets = CloudSecrets(
+                                            accessKeyId = cloudAk.trim(),
+                                            accessKeySecret = cloudSk.trim(),
+                                            cloudflareToken = cfToken.trim()
+                                        )
+                                        val cfg = CloudBindingConfig(
+                                            panelId = activePanel.id,
+                                            provider = cloudProvider,
+                                            region = cloudRegion.trim(),
+                                            instanceId = cloudInstanceId.trim(),
+                                            hasEip = cloudHasEip,
+                                            cloudflareZoneId = cfZoneId.trim(),
+                                            cloudflareRecordName = cfRecordName.trim(),
+                                            lastPublicIp = activeCloudBinding?.lastPublicIp.orEmpty(),
+                                            cloudState = activeCloudBinding?.cloudState ?: CloudInstanceState.UNKNOWN,
+                                            lastUpdatedAt = System.currentTimeMillis(),
+                                            boundMcsInstanceUuid = boundMcsUuid.trim()
+                                        )
+                                        container.cloudOrchestrator.saveBinding(cfg, secrets)
+                                        val testRes = CloudProviderFactory.forProvider(cloudProvider)
+                                            .describeInstance(cfg.region, cfg.instanceId, secrets)
+                                        testRes.onSuccess { snap ->
+                                            container.cloudOrchestrator.saveBinding(
+                                                cfg.copy(
+                                                    cloudState = snap.state,
+                                                    lastPublicIp = snap.publicIp ?: cfg.lastPublicIp,
+                                                    hasEip = snap.hasEip || cfg.hasEip,
+                                                    lastUpdatedAt = System.currentTimeMillis()
+                                                ),
+                                                secrets
+                                            )
+                                            bannerMsg = tr(
+                                                isZh,
+                                                "云配置已保存并验证连通：${snap.rawState} (${snap.publicIp ?: "无公网IP"})",
+                                                "Cloud binding saved & verified: ${snap.rawState} (${snap.publicIp ?: "No IP"})"
+                                            )
+                                        }.onFailure { err ->
+                                            bannerMsg = tr(
+                                                isZh,
+                                                "配置已保存，但云 API 检测失败：${err.message}",
+                                                "Binding saved, cloud probe failed: ${err.message}"
+                                            )
+                                        }
+                                        isTestingCloud = false
+                                    }
+                                },
+                                modifier = Modifier.weight(1f).testTag("save_cloud_binding_button")
+                            ) {
+                                Text(if (isTestingCloud) "..." else tr(isZh, "保存并测通", "Save & Test"))
+                            }
+                            if (activeCloudBinding != null) {
+                                OutlinedButton(
+                                    onClick = {
+                                        scope.launch {
+                                            container.cloudOrchestrator.deleteBinding(activePanel.id)
+                                            bannerMsg = tr(isZh, "已解除云主机绑定", "Cloud binding removed.")
+                                        }
+                                    }
+                                ) {
+                                    Text(tr(isZh, "解绑", "Remove"), color = MaterialTheme.colorScheme.error)
+                                }
+                            }
                         }
                     }
                 }

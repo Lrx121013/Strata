@@ -24,8 +24,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -44,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -60,6 +64,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.data.cloud.CloudInstanceState
 import com.example.data.model.DiagnosticError
 import com.example.data.model.InstanceStatus
 import com.example.ui.navigation.LocalIsZh
@@ -90,36 +95,88 @@ fun FlagSecureEffect(enabled: Boolean) {
     }
 }
 
+enum class InstanceUiStatus {
+    RUNNING,
+    BUSY,
+    STOPPED
+}
+
+fun mapInstanceStatus(numericStatus: Int?): InstanceUiStatus = when (numericStatus) {
+    3 -> InstanceUiStatus.RUNNING
+    1, 2, -1 -> InstanceUiStatus.BUSY
+    0 -> InstanceUiStatus.STOPPED
+    else -> InstanceUiStatus.STOPPED
+}
+
+fun mapInstanceStatus(status: InstanceStatus): InstanceUiStatus = mapInstanceStatus(status.code)
+
+fun mapCloudStateToUiStatus(state: CloudInstanceState): InstanceUiStatus = when (state) {
+    CloudInstanceState.RUNNING -> InstanceUiStatus.RUNNING
+    CloudInstanceState.BUSY -> InstanceUiStatus.BUSY
+    CloudInstanceState.STOPPED, CloudInstanceState.UNKNOWN -> InstanceUiStatus.STOPPED
+}
+
+private val McsmBadgeGreen = Color(0xFF52C41A)
+private val McsmBadgeRed = Color(0xFFF5222D)
+private val McsmBadgeGray = Color(0xFF8C8C8C)
+
 @Composable
 fun InstanceStatusBadge(status: InstanceStatus, modifier: Modifier = Modifier) {
+    InstanceStatusBadge(uiStatus = mapInstanceStatus(status), modifier = modifier)
+}
+
+@Composable
+fun InstanceStatusBadge(numericStatus: Int, modifier: Modifier = Modifier) {
+    InstanceStatusBadge(uiStatus = mapInstanceStatus(numericStatus), modifier = modifier)
+}
+
+@Composable
+fun InstanceStatusBadge(uiStatus: InstanceUiStatus, modifier: Modifier = Modifier) {
     val isZh = LocalIsZh.current
-    val (label, fg, bg) = when (status) {
-        InstanceStatus.RUNNING -> Triple(tr(isZh, "运行中", "Running"), StatusRunning, StatusRunningContainer)
-        InstanceStatus.STARTING -> Triple(tr(isZh, "启动中", "Starting"), StatusTransitional, StatusTransitionalContainer)
-        InstanceStatus.STOPPING -> Triple(tr(isZh, "停止中", "Stopping"), StatusTransitional, StatusTransitionalContainer)
-        InstanceStatus.STOPPED -> Triple(tr(isZh, "已停止", "Stopped"), StatusStopped, StatusStoppedContainer)
-        InstanceStatus.BUSY -> Triple(tr(isZh, "忙碌", "Busy"), StatusOffline, StatusOfflineContainer)
+    val (label, fgColor, icon) = when (uiStatus) {
+        InstanceUiStatus.RUNNING -> Triple(tr(isZh, "运行中", "Running"), McsmBadgeGreen, Icons.Filled.CheckCircle)
+        InstanceUiStatus.BUSY -> Triple(tr(isZh, "忙碌中", "Busy"), McsmBadgeRed, Icons.Outlined.Sync)
+        InstanceUiStatus.STOPPED -> Triple(tr(isZh, "已停止", "Stopped"), McsmBadgeGray, Icons.Outlined.Info)
     }
+
+    val spinAngle = if (uiStatus == InstanceUiStatus.BUSY) {
+        val transition = rememberInfiniteTransition(label = "status_busy_spin")
+        val angle by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "busy_rotation"
+        )
+        angle
+    } else {
+        0f
+    }
+
     Surface(
-        color = bg.copy(alpha = 0.85f),
+        color = fgColor.copy(alpha = 0.14f),
         shape = RoundedCornerShape(999.dp),
         modifier = modifier.semantics { contentDescription = label }
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            Box(
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = fgColor,
                 modifier = Modifier
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(fg)
+                    .size(14.dp)
+                    .then(if (uiStatus == InstanceUiStatus.BUSY) Modifier.rotate(spinAngle) else Modifier)
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                color = fg,
+                color = fgColor,
                 fontWeight = FontWeight.SemiBold
             )
         }

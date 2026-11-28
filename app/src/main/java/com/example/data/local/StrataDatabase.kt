@@ -10,6 +10,9 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import com.example.data.cloud.CloudBindingConfig
+import com.example.data.cloud.CloudInstanceState
+import com.example.data.cloud.CloudProvider
 import com.example.data.model.AuthType
 import com.example.data.model.InstanceStatus
 import com.example.data.model.InstanceSummary
@@ -179,6 +182,51 @@ data class WidgetBindingEntity(
     val lastUpdatedLabel: String = ""
 )
 
+@Entity(tableName = "cloud_bindings")
+data class CloudBindingEntity(
+    @PrimaryKey val panelId: String,
+    val provider: String,
+    val region: String,
+    val instanceId: String,
+    val hasEip: Boolean,
+    val cloudflareZoneId: String,
+    val cloudflareRecordName: String,
+    val lastPublicIp: String,
+    val cloudState: String,
+    val lastUpdatedAt: Long,
+    val boundMcsInstanceUuid: String
+) {
+    fun toModel(): CloudBindingConfig = CloudBindingConfig(
+        panelId = panelId,
+        provider = runCatching { CloudProvider.valueOf(provider) }.getOrDefault(CloudProvider.ALIYUN),
+        region = region,
+        instanceId = instanceId,
+        hasEip = hasEip,
+        cloudflareZoneId = cloudflareZoneId,
+        cloudflareRecordName = cloudflareRecordName,
+        lastPublicIp = lastPublicIp,
+        cloudState = runCatching { CloudInstanceState.valueOf(cloudState) }.getOrDefault(CloudInstanceState.UNKNOWN),
+        lastUpdatedAt = lastUpdatedAt,
+        boundMcsInstanceUuid = boundMcsInstanceUuid
+    )
+
+    companion object {
+        fun fromModel(c: CloudBindingConfig): CloudBindingEntity = CloudBindingEntity(
+            panelId = c.panelId,
+            provider = c.provider.name,
+            region = c.region,
+            instanceId = c.instanceId,
+            hasEip = c.hasEip,
+            cloudflareZoneId = c.cloudflareZoneId,
+            cloudflareRecordName = c.cloudflareRecordName,
+            lastPublicIp = c.lastPublicIp,
+            cloudState = c.cloudState.name,
+            lastUpdatedAt = c.lastUpdatedAt,
+            boundMcsInstanceUuid = c.boundMcsInstanceUuid
+        )
+    }
+}
+
 @Dao
 interface PanelDao {
     @Query("SELECT * FROM panel_profiles ORDER BY name ASC")
@@ -278,6 +326,24 @@ interface WidgetBindingDao {
     suspend fun deleteById(id: Int)
 }
 
+@Dao
+interface CloudBindingDao {
+    @Query("SELECT * FROM cloud_bindings")
+    fun observeAll(): Flow<List<CloudBindingEntity>>
+
+    @Query("SELECT * FROM cloud_bindings WHERE panelId = :panelId LIMIT 1")
+    fun observeByPanel(panelId: String): Flow<CloudBindingEntity?>
+
+    @Query("SELECT * FROM cloud_bindings WHERE panelId = :panelId LIMIT 1")
+    suspend fun getByPanel(panelId: String): CloudBindingEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: CloudBindingEntity)
+
+    @Query("DELETE FROM cloud_bindings WHERE panelId = :panelId")
+    suspend fun deleteByPanel(panelId: String)
+}
+
 @Database(
     entities = [
         PanelMetadataEntity::class,
@@ -286,9 +352,10 @@ interface WidgetBindingDao {
         CachedNodeEntity::class,
         CachedInstanceEntity::class,
         LocalReminderEntity::class,
-        WidgetBindingEntity::class
+        WidgetBindingEntity::class,
+        CloudBindingEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class StrataDatabase : RoomDatabase() {
@@ -298,6 +365,7 @@ abstract class StrataDatabase : RoomDatabase() {
     abstract fun offlineCacheDao(): OfflineCacheDao
     abstract fun localReminderDao(): LocalReminderDao
     abstract fun widgetBindingDao(): WidgetBindingDao
+    abstract fun cloudBindingDao(): CloudBindingDao
 
     companion object {
         @Volatile

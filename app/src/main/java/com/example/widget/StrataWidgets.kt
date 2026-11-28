@@ -35,6 +35,8 @@ import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import androidx.compose.ui.graphics.Color
+import androidx.glance.unit.ColorProvider
 import com.example.MainActivity
 import com.example.StrataApp
 import com.example.data.adapter.McsmCapability
@@ -42,10 +44,24 @@ import com.example.data.local.WidgetBindingEntity
 import com.example.data.model.InstanceStatus
 import com.example.data.model.ScheduleTaskItem
 import com.example.data.repository.McsmResult
+import com.example.ui.components.InstanceUiStatus
+import com.example.ui.components.mapInstanceStatus
 import com.example.worker.PanelMonitorWorker
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private fun statusColorProvider(uiStatus: InstanceUiStatus): ColorProvider = when (uiStatus) {
+    InstanceUiStatus.RUNNING -> ColorProvider(Color(0xFF52C41A))
+    InstanceUiStatus.BUSY -> ColorProvider(Color(0xFFF5222D))
+    InstanceUiStatus.STOPPED -> ColorProvider(Color(0xFF8C8C8C))
+}
+
+private fun parseCachedUiStatus(text: String): InstanceUiStatus = when (text.uppercase()) {
+    "RUNNING" -> InstanceUiStatus.RUNNING
+    "STOPPING", "STARTING", "BUSY" -> InstanceUiStatus.BUSY
+    else -> InstanceUiStatus.STOPPED
+}
 
 private val KEY_WIDGET_ID = ActionParameters.Key<Int>("widget_id")
 
@@ -162,9 +178,10 @@ class InstanceControlWidget : GlanceAppWidget() {
                                 style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Bold),
                                 maxLines = 1
                             )
+                            val uiStatus = parseCachedUiStatus(b.cachedStatusText)
                             Text(
-                                text = "${b.cachedStatusText.ifBlank { "SYNC" }} · ${b.lastUpdatedLabel.ifBlank { "--:--" }}",
-                                style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 11.sp),
+                                text = "${uiStatus.name} · ${b.lastUpdatedLabel.ifBlank { "--:--" }}",
+                                style = TextStyle(color = statusColorProvider(uiStatus), fontSize = 11.sp, fontWeight = FontWeight.Medium),
                                 maxLines = 1
                             )
                         }
@@ -232,9 +249,10 @@ class MultiInstanceWidget : GlanceAppWidget() {
                                         modifier = GlanceModifier.defaultWeight(),
                                         maxLines = 1
                                     )
+                                    val uiStatus = mapInstanceStatus(inst.status)
                                     Text(
-                                        text = inst.status.name,
-                                        style = TextStyle(color = GlanceTheme.colors.secondary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                        text = uiStatus.name,
+                                        style = TextStyle(color = statusColorProvider(uiStatus), fontSize = 11.sp, fontWeight = FontWeight.Medium)
                                     )
                                 }
                             }

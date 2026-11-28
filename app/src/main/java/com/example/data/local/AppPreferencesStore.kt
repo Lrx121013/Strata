@@ -48,7 +48,16 @@ data class AppPreferencesState(
     val modPrivacyAccepted: Boolean = false,
     val curseForgeUserKey: String = "",
     val lastFileInstanceKey: String? = null,
-    val groupByCustomTags: Boolean = false
+    val groupByCustomTags: Boolean = false,
+    val networkSpeedInBytes: Boolean = true,
+    val showSplashScreen: Boolean = true,
+    val pinHash: String = "",
+    val pinSalt: String = "",
+    val pinTimeoutSeconds: Int = 0, // 0=off, 60=1m, 300=5m, -1=immediate
+    val cornerRadiusDp: Int = 12,
+    val hapticLevel: String = "MEDIUM", // OFF, LIGHT, MEDIUM, HEAVY
+    val performanceMode: Boolean = false,
+    val floatingBallEnabled: Boolean = false
 )
 
 class AppPreferencesStore(private val context: Context) {
@@ -80,6 +89,15 @@ class AppPreferencesStore(private val context: Context) {
         val CURSEFORGE_USER_KEY = stringPreferencesKey("curseforge_user_key")
         val LAST_FILE_INSTANCE = stringPreferencesKey("last_file_instance")
         val GROUP_BY_TAGS = booleanPreferencesKey("group_by_tags")
+        val NETWORK_SPEED_IN_BYTES = booleanPreferencesKey("network_speed_in_bytes")
+        val SHOW_SPLASH = booleanPreferencesKey("show_splash")
+        val PIN_HASH = stringPreferencesKey("pin_hash")
+        val PIN_SALT = stringPreferencesKey("pin_salt")
+        val PIN_TIMEOUT = intPreferencesKey("pin_timeout")
+        val CORNER_RADIUS = intPreferencesKey("corner_radius")
+        val HAPTIC_LEVEL = stringPreferencesKey("haptic_level")
+        val PERFORMANCE_MODE = booleanPreferencesKey("performance_mode")
+        val FLOATING_BALL = booleanPreferencesKey("floating_ball")
     }
 
     val state: Flow<AppPreferencesState> = context.strataPrefsDataStore.data.map { prefs ->
@@ -113,7 +131,16 @@ class AppPreferencesStore(private val context: Context) {
             modPrivacyAccepted = prefs[Keys.MOD_PRIVACY_ACCEPTED] ?: false,
             curseForgeUserKey = prefs[Keys.CURSEFORGE_USER_KEY].orEmpty(),
             lastFileInstanceKey = prefs[Keys.LAST_FILE_INSTANCE],
-            groupByCustomTags = prefs[Keys.GROUP_BY_TAGS] ?: false
+            groupByCustomTags = prefs[Keys.GROUP_BY_TAGS] ?: false,
+            networkSpeedInBytes = prefs[Keys.NETWORK_SPEED_IN_BYTES] ?: true,
+            showSplashScreen = prefs[Keys.SHOW_SPLASH] ?: true,
+            pinHash = prefs[Keys.PIN_HASH].orEmpty(),
+            pinSalt = prefs[Keys.PIN_SALT].orEmpty(),
+            pinTimeoutSeconds = prefs[Keys.PIN_TIMEOUT] ?: 0,
+            cornerRadiusDp = prefs[Keys.CORNER_RADIUS] ?: 12,
+            hapticLevel = prefs[Keys.HAPTIC_LEVEL] ?: "MEDIUM",
+            performanceMode = prefs[Keys.PERFORMANCE_MODE] ?: false,
+            floatingBallEnabled = prefs[Keys.FLOATING_BALL] ?: false
         )
     }
 
@@ -201,5 +228,45 @@ class AppPreferencesStore(private val context: Context) {
 
     suspend fun setGroupByCustomTags(enabled: Boolean) {
         context.strataPrefsDataStore.edit { it[Keys.GROUP_BY_TAGS] = enabled }
+    }
+
+    suspend fun setNetworkSpeedInBytes(inBytes: Boolean) {
+        context.strataPrefsDataStore.edit { it[Keys.NETWORK_SPEED_IN_BYTES] = inBytes }
+    }
+
+    suspend fun setShowSplashScreen(enabled: Boolean) {
+        context.strataPrefsDataStore.edit { it[Keys.SHOW_SPLASH] = enabled }
+    }
+
+    suspend fun setPinCredentials(hash: String, salt: String, timeoutSec: Int) {
+        context.strataPrefsDataStore.edit {
+            it[Keys.PIN_HASH] = hash
+            it[Keys.PIN_SALT] = salt
+            it[Keys.PIN_TIMEOUT] = timeoutSec
+        }
+    }
+
+    suspend fun clearPin() {
+        context.strataPrefsDataStore.edit {
+            it[Keys.PIN_HASH] = ""
+            it[Keys.PIN_SALT] = ""
+            it[Keys.PIN_TIMEOUT] = 0
+        }
+    }
+
+    suspend fun setCornerRadius(radius: Int) {
+        context.strataPrefsDataStore.edit { it[Keys.CORNER_RADIUS] = radius.coerceIn(4, 24) }
+    }
+
+    suspend fun setHapticLevel(level: String) {
+        context.strataPrefsDataStore.edit { it[Keys.HAPTIC_LEVEL] = level }
+    }
+
+    suspend fun setPerformanceMode(enabled: Boolean) {
+        context.strataPrefsDataStore.edit { it[Keys.PERFORMANCE_MODE] = enabled }
+    }
+
+    suspend fun setFloatingBallEnabled(enabled: Boolean) {
+        context.strataPrefsDataStore.edit { it[Keys.FLOATING_BALL] = enabled }
     }
 }

@@ -11,6 +11,7 @@ import com.example.data.model.DiagnosticError
 import com.example.data.model.PanelProfile
 import com.example.data.model.PanelVersion
 import com.example.data.model.StreamChannelInfo
+import com.example.data.model.TerminalTelemetry
 import io.socket.client.IO
 import io.socket.client.Socket
 import kotlinx.coroutines.channels.BufferOverflow
@@ -26,6 +27,7 @@ sealed interface DaemonStreamEvent {
     data object Connecting : DaemonStreamEvent
     data object Connected : DaemonStreamEvent
     data class Output(val chunk: String) : DaemonStreamEvent
+    data class Detail(val statusCode: Int?, val telemetry: TerminalTelemetry) : DaemonStreamEvent
     data class Incompatible(val error: DiagnosticError) : DaemonStreamEvent
     data class Disconnected(val reason: String) : DaemonStreamEvent
 }
@@ -126,6 +128,54 @@ class DaemonSocketManager(
                 }
             }
 
+            s.on(protocol.detailEvent) { args ->
+                val raw = args.firstOrNull() as? JSONObject ?: return@on
+                val root = raw.optJSONObject("data") ?: raw
+                val info = root.optJSONObject("info") ?: JSONObject()
+                val processInfo = root.optJSONObject("processInfo") ?: JSONObject()
+                val net = info.optJSONObject("network") ?: info.optJSONObject("net") ?: JSONObject()
+                val statusCode = if (root.has("status")) root.optInt("status", -1) else null
+
+                val cpu = when {
+                    info.has("cpuUsage") -> info.optDouble("cpuUsage", 0.0).toFloat()
+                    processInfo.has("cpu") -> processInfo.optDouble("cpu", 0.0).toFloat()
+                    else -> null
+                }
+                val memUsed = when {
+                    info.has("memoryUsage") -> info.optLong("memoryUsage", -1L).takeIf { it >= 0L }
+                    processInfo.has("memory") -> processInfo.optLong("memory", -1L).takeIf { it >= 0L }
+                    else -> null
+                }
+                val memLimit = when {
+                    info.has("memoryLimit") -> info.optLong("memoryLimit", -1L).takeIf { it > 0L }
+                    info.has("maxMemory") -> info.optLong("maxMemory", -1L).takeIf { it > 0L }
+                    else -> null
+                }
+                val rx = when {
+                    info.has("rxBytes") -> info.optLong("rxBytes", 0L)
+                    net.has("rx") -> net.optLong("rx", 0L)
+                    else -> null
+                }
+                val tx = when {
+                    info.has("txBytes") -> info.optLong("txBytes", 0L)
+                    net.has("tx") -> net.optLong("tx", 0L)
+                    else -> null
+                }
+
+                _events.tryEmit(
+                    DaemonStreamEvent.Detail(
+                        statusCode = statusCode,
+                        telemetry = TerminalTelemetry(
+                            cpuPercent = cpu,
+                            memoryBytes = memUsed,
+                            memoryLimitBytes = memLimit,
+                            rxBytesPerSec = rx,
+                            txBytesPerSec = tx
+                        )
+                    )
+                )
+            }
+
             s.on(Socket.EVENT_CONNECT_ERROR) { args ->
                 val err = args.firstOrNull()
                 val msg = SecretRedactor.redactMessage(err?.toString())
@@ -181,6 +231,11 @@ class DaemonSocketManager(
             put("data", data)
         }
         socket?.emit(protocol.inputEvent, payload)
+    }
+
+    fun requestDetail() {
+        if (closed.get()) return
+        socket?.emit(protocol.detailEvent, JSONObject())
     }
 
     fun sendResize(cols: Int, rows: Int) {

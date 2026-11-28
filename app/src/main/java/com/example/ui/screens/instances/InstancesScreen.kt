@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
 import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Dangerous
 import androidx.compose.material.icons.outlined.Delete
@@ -75,8 +76,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.graphics.Color
 import com.example.AppContainer
 import com.example.data.adapter.McsmCapability
+import com.example.data.cloud.PipelineDirection
 import com.example.data.local.AppPreferencesState
 import com.example.data.model.DiagnosticError
 import com.example.data.model.InstanceStatus
@@ -92,12 +95,14 @@ import com.example.ui.components.InstanceStatusBadge
 import com.example.ui.components.ShimmerSkeletonBox
 import com.example.ui.navigation.LocalIsZh
 import com.example.ui.navigation.tr
+import com.example.ui.screens.cloud.CloudPipelineSheet
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.StatusRunning
 import com.example.ui.theme.StatusStopped
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -137,10 +142,15 @@ fun InstancesScreen(
     var killTarget by remember { mutableStateOf<InstanceSummary?>(null) }
     var showBatchDeleteConfirm by remember { mutableStateOf(false) }
     var deleteWithFiles by remember { mutableStateOf(false) }
+    var cloudActionTarget by remember { mutableStateOf<InstanceSummary?>(null) }
+    var cloudPipelineDirection by remember { mutableStateOf<PipelineDirection?>(null) }
 
     val tagsMap by (panel?.let { container.instanceRepository.observeTags(it.id) }
-        ?: kotlinx.coroutines.flow.flowOf(emptyMap()))
+        ?: flowOf(emptyMap()))
         .collectAsStateWithLifecycle(initialValue = emptyMap())
+    val cloudBinding by (panel?.let { container.cloudOrchestrator.observeBinding(it.id) }
+        ?: flowOf(null))
+        .collectAsStateWithLifecycle(initialValue = null)
 
     fun instanceKey(inst: InstanceSummary) = "${inst.daemonId}:${inst.instanceUuid}"
 
@@ -275,6 +285,21 @@ fun InstancesScreen(
                         style = MaterialTheme.typography.labelLarge
                     )
                     Spacer(Modifier.weight(1f))
+                    val boundSelected = cloudBinding?.let { cb ->
+                        filteredInstances.firstOrNull {
+                            selectedKeys.contains(instanceKey(it)) &&
+                                (cb.boundMcsInstanceUuid.isBlank() || cb.boundMcsInstanceUuid == it.instanceUuid)
+                        }
+                    }
+                    if (boundSelected != null) {
+                        IconButton(onClick = { cloudActionTarget = boundSelected }) {
+                            Icon(
+                                Icons.Outlined.Cloud,
+                                contentDescription = tr(isZh, "云主机编排", "Cloud Pipeline"),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
                     IconButton(onClick = { executeBatchPower(McsmCapability.INSTANCE_OPEN) }) {
                         Icon(Icons.Outlined.PlayArrow, contentDescription = tr(isZh, "批量启动", "Batch Start"), tint = StatusRunning)
                     }
@@ -423,9 +448,11 @@ fun InstancesScreen(
                                 items(groupItems, key = { "${it.daemonId}:${it.instanceUuid}" }) { inst ->
                                     val key = instanceKey(inst)
                                     val isSelected = selectedKeys.contains(key)
+                                    val isBoundCloud = cloudBinding?.boundMcsInstanceUuid?.takeIf { it.isNotBlank() } == inst.instanceUuid
                                     InstanceListCard(
                                         instance = inst,
                                         isZh = isZh,
+                                        isCloudBound = isBoundCloud,
                                         selectionMode = selectedKeys.isNotEmpty(),
                                         isSelected = isSelected,
                                         onClick = {
@@ -441,6 +468,7 @@ fun InstancesScreen(
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                             selectedKeys = if (isSelected) selectedKeys - key else selectedKeys + key
                                         },
+                                        onCloudAction = { cloudActionTarget = inst },
                                         onStart = {
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             scope.launch {
@@ -622,6 +650,57 @@ fun InstancesScreen(
             onError = { msg -> bannerMsg = msg }
         )
     }
+
+    cloudActionTarget?.let { target ->
+        val binding = cloudBinding
+        if (binding != null && panel != null) {
+            AlertDialog(
+                onDismissRequest = { cloudActionTarget = null },
+                title = { Text("${tr(isZh, "云主机启停编排", "Cloud Server Pipeline")} · ${target.nickname}") },
+                text = {
+                    Text(
+                        "${if (isZh) binding.provider.displayNameZh else binding.provider.displayNameEn} · ${binding.instanceId}\n" +
+                            "${tr(isZh, "公网 IP", "Public IP")}: ${binding.lastPublicIp.ifBlank { "-" }}"
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            cloudActionTarget = null
+                            selectedKeys = emptySet()
+                            cloudPipelineDirection = PipelineDirection.START
+                        }
+                    ) {
+                        Text(tr(isZh, "开机编排", "Start Cloud"))
+                    }
+                },
+                dismissButton = {
+                    OutlinedButton(
+                        onClick = {
+                            cloudActionTarget = null
+                            selectedKeys = emptySet()
+                            cloudPipelineDirection = PipelineDirection.STOP
+                        }
+                    ) {
+                        Text(tr(isZh, "停机编排", "Stop Cloud"), color = Color(0xFFF5222D))
+                    }
+                }
+            )
+        }
+    }
+
+    val dir = cloudPipelineDirection
+    val binding = cloudBinding
+    if (dir != null && panel != null && binding != null) {
+        CloudPipelineSheet(
+            container = container,
+            panel = panel,
+            binding = binding,
+            initialDirection = dir,
+            onDismiss = { cloudPipelineDirection = null },
+            onCompletedRefresh = { loadAll() }
+        )
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -629,10 +708,12 @@ fun InstancesScreen(
 private fun InstanceListCard(
     instance: InstanceSummary,
     isZh: Boolean,
+    isCloudBound: Boolean,
     selectionMode: Boolean,
     isSelected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    onCloudAction: () -> Unit,
     onStart: () -> Unit,
     onStop: () -> Unit,
     onRestart: () -> Unit,
@@ -673,7 +754,27 @@ private fun InstanceListCard(
                         )
                     }
                     Column {
-                        Text(instance.nickname, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(instance.nickname, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            if (isCloudBound) {
+                                IconButton(
+                                    onClick = onCloudAction,
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .testTag("instance_cloud_badge_${instance.instanceUuid}")
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Cloud,
+                                        contentDescription = tr(isZh, "云主机编排", "Cloud Server Pipeline"),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
                         Text(
                             text = buildString {
                                 append(instance.type)
