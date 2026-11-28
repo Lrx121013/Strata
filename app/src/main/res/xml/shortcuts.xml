@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="add_panel"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_input_add"
+        android:shortcutShortLabel="@string/shortcut_add_panel_short"
+        android:shortcutLongLabel="@string/shortcut_add_panel_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="strata://auth"
+            android:targetPackage="com.aistudio.strata.mcsmxr"
+            android:targetClass="com.example.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="open_files"
+        android:enabled="true"
+        android:icon="@android:drawable/ic_menu_agenda"
+        android:shortcutShortLabel="@string/shortcut_files_short"
+        android:shortcutLongLabel="@string/shortcut_files_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="strata://files"
+            android:targetPackage="com.aistudio.strata.mcsmxr"
+            android:targetClass="com.example.MainActivity" />
+    </shortcut>
+</shortcuts>

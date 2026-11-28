@@ -1,0 +1,6 @@
+{
+  "name": "Strata",
+  "description": "Strata for MCSManager — Native Android client for managing MCSManager panels, daemon nodes, real-time Socket.IO Xterm.js terminals, files, and scheduled tasks.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

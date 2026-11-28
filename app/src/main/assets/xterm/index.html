@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="stylesheet" href="xterm.css" />
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0b111a;
+    }
+    #terminal {
+      width: 100%;
+      height: 100%;
+      padding: 6px;
+      box-sizing: border-box;
+    }
+    .xterm-viewport::-webkit-scrollbar {
+      width: 4px;
+    }
+    .xterm-viewport::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 2px;
+    }
+  </style>
+</head>
+<body>
+  <div id="terminal"></div>
+  <script src="xterm.min.js"></script>
+  <script src="addon-fit.min.js"></script>
+  <script>
+    (function () {
+      const FitAddonClass = window.FitAddon ? window.FitAddon.FitAddon : null;
+      const term = new window.Terminal({
+        cursorBlink: true,
+        convertEol: true,
+        scrollback: 5000,
+        fontSize: 13,
+        fontFamily: 'monospace',
+        allowProposedApi: true,
+        theme: {
+          background: '#0b111a',
+          foreground: '#e2e8f0',
+          cursor: '#38bdf8',
+          selectionBackground: 'rgba(56, 189, 248, 0.28)'
+        }
+      });
+
+      const fitAddon = FitAddonClass ? new FitAddonClass() : null;
+      if (fitAddon) {
+        term.loadAddon(fitAddon);
+      }
+
+      const container = document.getElementById('terminal');
+      term.open(container);
+      if (fitAddon) {
+        try { fitAddon.fit(); } catch (_) {}
+      }
+
+      let autoScroll = true;
+      let lastSearchMatches = [];
+      let lastSearchIndex = -1;
+
+      function utf8FromBase64(b64) {
+        const binary = atob(b64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+      }
+
+      function notifySize() {
+        if (window.AndroidBridge && window.AndroidBridge.onTerminalResized) {
+          window.AndroidBridge.onTerminalResized(term.cols, term.rows);
+        }
+      }
+
+      term.onData(function (data) {
+        if (window.AndroidBridge && window.AndroidBridge.onTerminalInput) {
+          window.AndroidBridge.onTerminalInput(data);
+        }
+      });
+
+      term.onScroll(function () {
+        const buffer = term.buffer.active;
+        const atBottom = buffer.viewportY >= buffer.baseY;
+        if (window.AndroidBridge && window.AndroidBridge.onScrollStateChanged) {
+          window.AndroidBridge.onScrollStateChanged(atBottom);
+        }
+      });
+
+      window.addEventListener('resize', function () {
+        if (fitAddon) {
+          try {
+            fitAddon.fit();
+            notifySize();
+          } catch (_) {}
+        }
+      });
+
+      window.StrataTerm = {
+        writeBase64: function (b64) {
+          if (!b64) return;
+          const text = utf8FromBase64(b64);
+          term.write(text, function () {
+            if (autoScroll) {
+              term.scrollToBottom();
+            }
+          });
+        },
+        clearTerminal: function () {
+          term.clear();
+          term.reset();
+        },
+        setFontSize: function (size) {
+          term.options.fontSize = Number(size) || 13;
+          if (fitAddon) {
+            try {
+              fitAddon.fit();
+              notifySize();
+            } catch (_) {}
+          }
+        },
+        setTheme: function (themeJson) {
+          try {
+            const parsed = JSON.parse(themeJson);
+            term.options.theme = parsed;
+            if (parsed.background) {
+              document.documentElement.style.backgroundColor = parsed.background;
+              document.body.style.backgroundColor = parsed.background;
+            }
+          } catch (_) {}
+        },
+        setAutoScroll: function (enabled) {
+          autoScroll = Boolean(enabled);
+          if (autoScroll) {
+            term.scrollToBottom();
+          }
+        },
+        scrollToBottom: function () {
+          autoScroll = true;
+          term.scrollToBottom();
+        },
+        findMatches: function (query) {
+          lastSearchMatches = [];
+          lastSearchIndex = -1;
+          if (!query) {
+            if (window.AndroidBridge && window.AndroidBridge.onSearchResult) {
+              window.AndroidBridge.onSearchResult(0, 0);
+            }
+            return;
+          }
+          const lower = query.toLowerCase();
+          const buffer = term.buffer.active;
+          for (let i = 0; i < buffer.length; i++) {
+            const line = buffer.getLine(i);
+            if (!line) continue;
+            const text = line.translateToString(true);
+            let idx = text.toLowerCase().indexOf(lower);
+            while (idx !== -1) {
+              lastSearchMatches.push({ row: i, col: idx, len: query.length });
+              idx = text.toLowerCase().indexOf(lower, idx + lower.length);
+            }
+          }
+          if (lastSearchMatches.length > 0) {
+            lastSearchIndex = lastSearchMatches.length - 1;
+            const m = lastSearchMatches[lastSearchIndex];
+            autoScroll = false;
+            term.scrollToLine(Math.max(0, m.row - Math.floor(term.rows / 2)));
+            term.select(m.col, m.row, m.len);
+          } else {
+            term.clearSelection();
+          }
+          if (window.AndroidBridge && window.AndroidBridge.onSearchResult) {
+            window.AndroidBridge.onSearchResult(
+              lastSearchMatches.length > 0 ? lastSearchIndex + 1 : 0,
+              lastSearchMatches.length
+            );
+          }
+        },
+        stepSearch: function (delta) {
+          if (lastSearchMatches.length === 0) return;
+          lastSearchIndex = (lastSearchIndex + delta + lastSearchMatches.length) % lastSearchMatches.length;
+          const m = lastSearchMatches[lastSearchIndex];
+          autoScroll = false;
+          term.scrollToLine(Math.max(0, m.row - Math.floor(term.rows / 2)));
+          term.select(m.col, m.row, m.len);
+          if (window.AndroidBridge && window.AndroidBridge.onSearchResult) {
+            window.AndroidBridge.onSearchResult(lastSearchIndex + 1, lastSearchMatches.length);
+          }
+        },
+        clearSearch: function () {
+          lastSearchMatches = [];
+          lastSearchIndex = -1;
+          term.clearSelection();
+        },
+        exportBuffer: function () {
+          const buffer = term.buffer.active;
+          const lines = [];
+          for (let i = 0; i < buffer.length; i++) {
+            const line = buffer.getLine(i);
+            if (line) lines.push(line.translateToString(true));
+          }
+          if (window.AndroidBridge && window.AndroidBridge.onBufferExported) {
+            window.AndroidBridge.onBufferExported(lines.join('\n'));
+          }
+        },
+        fit: function () {
+          if (fitAddon) {
+            try {
+              fitAddon.fit();
+              notifySize();
+            } catch (_) {}
+          }
+        }
+      };
+
+      notifySize();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<resources>
+    <string name="app_name">Strata</string>
+    <string name="app_full_title">Strata for MCSManager</string>
+    <string name="app_subtitle">MCSManager 面板控制台</string>
+    <string name="developer_attribution">开发者：Lrx（Lrxstudio）</string>
+
+    <!-- Navigation -->
+    <string name="nav_overview">面板</string>
+    <string name="nav_instances">实例</string>
+    <string name="nav_files">文件</string>
+    <string name="nav_schedules">计划</string>
+    <string name="nav_settings">设置</string>
+
+    <!-- Shortcuts & Widgets -->
+    <string name="shortcut_add_panel_short">添加面板</string>
+    <string name="shortcut_add_panel_long">连接新的 MCSManager 面板</string>
+    <string name="shortcut_files_short">文件管理</string>
+    <string name="shortcut_files_long">打开实例文件管理器</string>
+    <string name="widget_instance_control_label">实例启停小组件 (4×1)</string>
+    <string name="widget_instance_control_desc">一键启动或停止指定服务器实例</string>
+    <string name="widget_multi_instance_label">多实例状态小组件 (4×2)</string>
+    <string name="widget_multi_instance_desc">周期同步展示多个实例运行状态</string>
+    <string name="widget_quick_command_label">终端快捷命令 (4×1)</string>
+    <string name="widget_quick_command_desc">在桌面快速向实例发送预设控制台命令</string>
+    <string name="widget_schedule_trigger_label">计划任务触发 (3×1)</string>
+    <string name="widget_schedule_trigger_desc">在桌面手动触发指定计划任务</string>
+
+    <!-- Notifications -->
+    <string name="channel_crash_name">实例异常退出告警</string>
+    <string name="channel_crash_desc">周期巡检检测到实例意外退出时发送告警</string>
+    <string name="channel_warning_name">节点离线与磁盘预警</string>
+    <string name="channel_warning_desc">节点离线或实例磁盘空间低于阈值时发送预警</string>
+    <string name="channel_info_name">启停与任务通知</string>
+    <string name="channel_info_desc">实例启停、计划任务结果及本地巡检提醒</string>
+    <string name="channel_foreground_name">周期巡检前台服务</string>
+    <string name="channel_foreground_desc">启用可选前台周期巡检时显示的常驻状态通知</string>
+    <string name="foreground_service_title">Strata 周期巡检中</string>
+    <string name="foreground_service_body">正在后台执行周期状态巡检，可随时在设置中关闭。</string>
+    <string name="foreground_service_stop">停止</string>
+
+    <!-- Common Actions -->
+    <string name="action_save">保存</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_confirm">确认</string>
+    <string name="action_delete">删除</string>
+    <string name="action_retry">重试</string>
+    <string name="action_refresh">刷新</string>
+    <string name="action_close">关闭</string>
+    <string name="action_back">返回</string>
+    <string name="action_search">搜索</string>
+    <string name="action_paste">粘贴</string>
+
+    <!-- Biometric -->
+    <string name="biometric_title">解锁 Strata</string>
+    <string name="biometric_subtitle">请验证身份以访问服务端面板</string>
+    <string name="biometric_unlock_button">使用生物识别解锁</string>
+    <string name="biometric_locked_hint">已启用安全锁保护</string>
+</resources>

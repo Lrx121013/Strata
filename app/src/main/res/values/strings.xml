@@ -1,0 +1,58 @@
+<resources>
+    <string name="app_name">Strata</string>
+    <string name="app_full_title">Strata for MCSManager</string>
+    <string name="app_subtitle">for MCSManager</string>
+    <string name="developer_attribution">Developer: Lrx (Lrxstudio)</string>
+
+    <!-- Navigation -->
+    <string name="nav_overview">Panel</string>
+    <string name="nav_instances">Instances</string>
+    <string name="nav_files">Files</string>
+    <string name="nav_schedules">Schedules</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Shortcuts & Widgets -->
+    <string name="shortcut_add_panel_short">Add Panel</string>
+    <string name="shortcut_add_panel_long">Connect New MCSManager Panel</string>
+    <string name="shortcut_files_short">Files</string>
+    <string name="shortcut_files_long">Open Instance File Manager</string>
+    <string name="widget_instance_control_label">Instance Control (4x1)</string>
+    <string name="widget_instance_control_desc">Start or stop a selected server instance</string>
+    <string name="widget_multi_instance_label">Multi-Instance Status (4x2)</string>
+    <string name="widget_multi_instance_desc">Periodic status view for multiple instances</string>
+    <string name="widget_quick_command_label">Quick Command (4x1)</string>
+    <string name="widget_quick_command_desc">Send a preset console command to an instance</string>
+    <string name="widget_schedule_trigger_label">Schedule Trigger (3x1)</string>
+    <string name="widget_schedule_trigger_desc">Trigger a scheduled task from home screen</string>
+
+    <!-- Notifications -->
+    <string name="channel_crash_name">Instance Crash Alerts</string>
+    <string name="channel_crash_desc">Alerts when periodic checks detect an unexpected instance stop</string>
+    <string name="channel_warning_name">Node &amp; Disk Warnings</string>
+    <string name="channel_warning_desc">Warnings when daemon nodes go offline or disk space runs low</string>
+    <string name="channel_info_name">Lifecycle &amp; Task Updates</string>
+    <string name="channel_info_desc">Notifications for instance state changes, scheduled tasks, and reminders</string>
+    <string name="channel_foreground_name">Periodic Polling Service</string>
+    <string name="channel_foreground_desc">Persistent notification while periodic background check service is active</string>
+    <string name="foreground_service_title">Strata Periodic Check Active</string>
+    <string name="foreground_service_body">Periodic status inspection running. Tap to open or disable in Settings.</string>
+    <string name="foreground_service_stop">Stop</string>
+
+    <!-- Common Actions -->
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_confirm">Confirm</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_refresh">Refresh</string>
+    <string name="action_close">Close</string>
+    <string name="action_back">Back</string>
+    <string name="action_search">Search</string>
+    <string name="action_paste">Paste</string>
+
+    <!-- Biometric -->
+    <string name="biometric_title">Unlock Strata</string>
+    <string name="biometric_subtitle">Verify your identity to access server panels</string>
+    <string name="biometric_unlock_button">Unlock with Biometrics</string>
+    <string name="biometric_locked_hint">Protected by device security lock</string>
+</resources>

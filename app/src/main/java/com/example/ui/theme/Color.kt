@@ -1,0 +1,53 @@
+package com.example.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+// Light Console Palette
+val LightConsoleBackground = Color(0xFFF6F8FB)
+val LightConsoleSurface = Color(0xFFFFFFFF)
+val LightConsoleSurfaceVariant = Color(0xFFEAF0F6)
+val LightConsoleSurfaceContainer = Color(0xFFF0F4F9)
+val LightConsolePrimary = Color(0xFF0284C7)
+val LightConsoleOnPrimary = Color(0xFFFFFFFF)
+val LightConsolePrimaryContainer = Color(0xFFD6EEFF)
+val LightConsoleOnPrimaryContainer = Color(0xFF003351)
+val LightConsoleSecondary = Color(0xFF0D9488)
+val LightConsoleOnSecondary = Color(0xFFFFFFFF)
+val LightConsoleSecondaryContainer = Color(0xFFCCFBF1)
+val LightConsoleOnSecondaryContainer = Color(0xFF042F2E)
+val LightConsoleTertiary = Color(0xFF4F46E5)
+val LightConsoleOnBackground = Color(0xFF0F172A)
+val LightConsoleOnSurface = Color(0xFF0F172A)
+val LightConsoleOnSurfaceVariant = Color(0xFF475569)
+val LightConsoleOutline = Color(0xFFCBD5E1)
+val LightConsoleOutlineVariant = Color(0xFFE2E8F0)
+
+// Slate Dark Console Palette
+val DarkConsoleBackground = Color(0xFF0B111A)
+val DarkConsoleSurface = Color(0xFF131C29)
+val DarkConsoleSurfaceVariant = Color(0xFF1E293B)
+val DarkConsoleSurfaceContainer = Color(0xFF182232)
+val DarkConsolePrimary = Color(0xFF38BDF8)
+val DarkConsoleOnPrimary = Color(0xFF00263B)
+val DarkConsolePrimaryContainer = Color(0xFF0C4A6E)
+val DarkConsoleOnPrimaryContainer = Color(0xFFE0F2FE)
+val DarkConsoleSecondary = Color(0xFF2DD4BF)
+val DarkConsoleOnSecondary = Color(0xFF042F2E)
+val DarkConsoleSecondaryContainer = Color(0xFF115E59)
+val DarkConsoleOnSecondaryContainer = Color(0xFFCCFBF1)
+val DarkConsoleTertiary = Color(0xFF818CF8)
+val DarkConsoleOnBackground = Color(0xFFE2E8F0)
+val DarkConsoleOnSurface = Color(0xFFE2E8F0)
+val DarkConsoleOnSurfaceVariant = Color(0xFF94A3B8)
+val DarkConsoleOutline = Color(0xFF334155)
+val DarkConsoleOutlineVariant = Color(0xFF1E293B)
+
+// Semantic Operational Status Colors
+val StatusRunning = Color(0xFF16A34A)
+val StatusRunningContainer = Color(0xFFDCFCE7)
+val StatusTransitional = Color(0xFFD97706)
+val StatusTransitionalContainer = Color(0xFFFEF3C7)
+val StatusStopped = Color(0xFFDC2626)
+val StatusStoppedContainer = Color(0xFFFEE2E2)
+val StatusOffline = Color(0xFF64748B)
+val StatusOfflineContainer = Color(0xFFE2E8F0)
